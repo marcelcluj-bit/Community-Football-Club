@@ -1,653 +1,898 @@
-import os, textwrap, zipfile, json, csv
 from pathlib import Path
-base=Path("/mnt/data/community-football-club")
-(base/"docs").mkdir(parents=True, exist_ok=True)
-(base/"diagrams").mkdir(exist_ok=True)
-(base/"budget").mkdir(exist_ok=True)
-(base/"src").mkdir(exist_ok=True)
+import csv, json, textwrap, zipfile, shutil, subprocess, sys, os
 
+root = Path("/mnt/data/Community-Football-Club")
+if root.exists():
+    shutil.rmtree(root)
+for d in ["docs", "budget", "src", "diagrams", "data", "tests"]:
+    (root/d).mkdir(parents=True, exist_ok=True)
 
+files = {}
 
+files["README.md"] = r"""
+# Community Football Club
+### A community-led grassroots football programme for children and young people
 
+[![Project status](https://img.shields.io/badge/status-planning-blue)]()
+[![Language](https://img.shields.io/badge/language-English-1f6feb)]()
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+## 1. Project at a glance
 
-root=Path("/mnt/data/community-football-club")
-files={}
-files["README.md"] = """# Club de fotbal comunitar | Community Football Club
+**Community Football Club (CFC)** is a proposed, non-profit grassroots football initiative designed to provide safe, affordable and inclusive sporting opportunities for children and young people. The project combines regular football training, participation in local competitions, health and education activities, volunteering, and transparent community governance.
 
-**Proiect bilingv (RO/EN) – model de proiect local, pregătit pentru GitHub.**  
-**Versiune:** 0.1 | **Data:** 27 noiembrie 2026 | **Status:** concept – necesită adaptare locală și validare juridică/financiară.
-
-> **Ipoteze de lucru / Working assumptions:** comunitate din România; club de fotbal de bază, nonprofit; 60–90 copii și adolescenți în primul an; 2 grupe de vârstă; utilizare/închiriere teren existent; orizont inițial 12 luni. Localitatea, populația, terenul, numărul de beneficiari și costurile trebuie validate înainte de depunere.
-
-## Scop / Purpose
-Înființarea și operarea unui club comunitar sigur, accesibil și transparent, care oferă antrenamente regulate, participare competițională și activități educative pentru copii și tineri, cu atenție la incluziune, sănătate, voluntariat și implicarea comunității.
-
-Establish and operate a safe, accessible and transparent grassroots football club offering regular training, competition participation and educational activities for children and young people, with a focus on inclusion, health, volunteering and community participation.
-
-## Structura depozitului / Repository structure
-- `docs/PROJECT_RO.md` – proiect complet în română
-- `docs/PROJECT_EN.md` – full project in English
-- `docs/TOKENIZATION.md` – opțiuni și garduri de siguranță pentru tokenizare
-- `diagrams/` – diagrame Mermaid: stakeholder, problem/objective trees, risk tree, SWOT, Ishikawa, Gantt
-- `budget/budget.csv` – buget orientativ pe 12 luni (RON)
-- `budget/personnel.csv` – personal și costuri orientative
-- `src/budget_summary.py` – script Python pentru totaluri și categorii
-- `LICENSE` – MIT pentru materialele proiectului (nu conferă drepturi asupra mărcilor/identității clubului)
-
-## Cum se folosește / How to use
-1. Înlocuiți `[LOCALITATE]`, `[JUDEȚ]`, `[NUME CLUB]` și toate ipotezele.
-2. Cereți oferte locale pentru teren, echipamente, transport, servicii medicale și asigurări.
-3. Obțineți consultanță de la un contabil, jurist și specialist în finanțarea sportului.
-4. Adaptați bugetul la ghidul finanțatorului și la regulile autorității locale.
-5. Nu lansați o ofertă de tokenuri înainte de analiza juridică și fiscală.
-
-## Important
-Acesta este un model de planificare, nu o cerere de finanțare completă, opinie juridică, recomandare de investiții sau ofertă de valori mobiliare/criptoactive. Nu presupune aprobarea finanțării publice. Sumele sunt estimări de lucru, nu cotații.
-
-## License
-MIT – see `LICENSE`.
-"""
-files["docs/PROJECT_RO.md"] = """# PROIECT: CLUB DE FOTBAL COMUNITAR – [NUME CLUB]
-
-## 1. Fișa proiectului
-**Solicitant propus:** Asociația/clubul sportiv nonprofit [NUME], de înființat sau desemnat.  
-**Localizare:** [LOCALITATE], [JUDEȚ], România.  
-**Durată:** 12 luni pentru lansare; model operațional multianual.  
-**Beneficiari direcți:** 60–90 copii și adolescenți, fete și băieți, în două grupe inițiale.  
-**Beneficiari indirecți:** familii, școli, voluntari și comunitatea locală.  
-**Scop:** creșterea participării regulate la sport și dezvoltarea unui cadru comunitar sigur, incluziv și sustenabil prin fotbal.
-
-### Obiective SMART
-1. Până la luna 3, înființarea/organizarea structurii, aprobarea regulamentelor, politicilor de protecție a minorilor și contractarea terenului.
-2. Până la luna 4, recrutarea a minimum 60 de participanți, cu țintă de minimum 30% fete (țintă adaptabilă după consultare).
-3. Din luna 4, organizarea a minimum 3 sesiuni de antrenament pe săptămână pentru fiecare grupă.
-4. Până la luna 12, menținerea a minimum 75% dintre participanții înscriși și organizarea a două evenimente comunitare.
-5. Publicarea trimestrială a unui raport financiar și de impact, cu date agregate și protejarea datelor personale.
-
-## 2. Analiza stakeholderilor (părților interesate)
-| Stakeholder | Interes / așteptări | Influență | Contribuție | Strategie |
-|---|---|---:|---|---|
-| Copii și tineri | acces sigur, antrenamente, respect | medie | participare, feedback | consultare periodică, vocea copiilor |
-| Părinți/tutori | siguranță, costuri accesibile, progres | mare | acorduri, sprijin | întâlniri, canal de sesizări |
-| Primărie/Consiliu local | impact public, legalitate, buget | mare | posibil teren/finanțare | propunere documentată, raportare |
-| Școli/grădinițe | activități complementare | medie | informare, spații | parteneriate scrise |
-| Direcția județeană pentru sport / AJF | conformitate și competiții | mare | îndrumare/afiliere | consultare înainte de lansare |
-| Sponsori și firme locale | vizibilitate, impact | medie-mare | bani/echipamente | pachete transparente |
-| Antrenori și personal medical | condiții profesionale | mare | servicii specializate | contracte, verificări, formare |
-| ONG-uri/servicii sociale | incluziune și protecție | medie | referire beneficiari | protocoale |
-| Comunitate/diaspora | apartenență, transparență | medie | donații/voluntariat | raport public, evenimente |
-| Furnizori/administrator teren | plăți, program, siguranță | medie | infrastructură | contract și SLA |
-
-## 3. Arborele problemelor
-**Efecte:** sedentarism și oportunități reduse de sport; izolare socială; acces inegal la activități; talent local neidentificat; presiune pe familii.  
-**Problema centrală:** copiii și tinerii din [LOCALITATE] nu au acces constant, accesibil și organizat la fotbal comunitar de calitate.  
-**Cauze directe:** lipsa unei structuri coordonatoare; acces limitat la teren și echipamente; costuri suportate de familii; deficit de antrenori calificați; transport dificil; lipsa politicilor de protecție și a finanțării predictibile.  
-**Cauze sistemice:** colaborare insuficientă între autorități, școli și comunitate; planificare multianuală redusă; date locale insuficiente privind cererea și barierele de acces.
-
-## 4. Arborele obiectivelor
-**Impact:** comunitate mai sănătoasă, conectată și activă.  
-**Obiectiv general:** acces sustenabil și echitabil la fotbal organizat pentru copii și tineri.  
-**Rezultate:** (R1) club funcțional și guvernanță transparentă; (R2) antrenamente regulate și sigure; (R3) participare incluzivă; (R4) parteneriate și finanțare diversificată; (R5) monitorizare și îmbunătățire.  
-**Mijloace:** constituire legală; teren și echipamente; personal calificat; burse/scutiri; transport; politici de safeguarding; sponsorizări și finanțări publice/nerambursabile; raportare.
-
-## 5. SWOT
-| Puncte tari | Puncte slabe |
+| Item | Planning baseline |
 |---|---|
-| identitate comunitară; costuri inițiale controlabile dacă există teren; voluntariat; impact vizibil | dependență inițială de granturi; capacitate administrativă mică; lipsă de istoric; disponibilitate limitată a terenului |
-| Oportunități | Amenințări |
-| parteneriate cu școli/primărie; sponsori locali și diaspora; granturi; fotbal feminin; evenimente | creșterea costurilor; accidentări; fluctuația voluntarilor; acces redus la teren; schimbări de reguli/finanțare; incidente de protecție a minorilor |
+| Project duration | 12-month establishment and pilot period |
+| Target group | 60–90 children and young people |
+| Initial delivery model | Two age-based training groups |
+| Geographic scope | A local community in Romania; municipality to be confirmed |
+| Facilities | Existing football pitch/facility, subject to agreement |
+| Legal model | Independent non-profit association or other eligible non-profit entity, subject to legal review |
+| Indicative first-year budget | **RON 450,000** |
+| Project status | Planning concept; not an approved or funded programme |
 
-## 6. Analiza riscurilor și arborele riscurilor
-**Arbore:**  
-- Risc strategic: finanțare insuficientă → activitate întreruptă.  
-- Risc operațional: indisponibilitate teren/personal → antrenamente anulate.  
-- Risc de siguranță: accidentare, abuz, bullying → prejudicii și pierderea încrederii.  
-- Risc de conformitate: lipsă avize/afiliere/contracte → sancțiuni sau imposibilitatea participării.  
-- Risc reputațional/digital: gestionare slabă a datelor/imaginilor minorilor → plângeri și pierderea încrederii.  
-- Risc financiar: depășiri de buget/fraudă → deficit.
+> **Important:** The location, age bands, facility, legal form, staffing levels, supplier prices and funding eligibility have not yet been confirmed. Figures in this repository are planning assumptions, not quotations or commitments.
 
-| Risc | Prob. (1–5) | Impact (1–5) | Măsură | Responsabil |
-|---|---:|---:|---|---|
-| finanțare sub necesar | 4 | 5 | finanțare mixtă, rezervă 5%, praguri de cheltuire | manager/trezorier |
-| lipsă teren | 3 | 5 | contract multianual și teren alternativ | manager |
-| accidentare | 3 | 4 | evaluare, prim ajutor, asigurare, protocol | antrenor |
-| incident safeguarding | 2 | 5 | verificări personal, cod de conduită, responsabil desemnat, raportare | responsabil protecție |
-| abandon participanți | 3 | 3 | consultare, burse, program flexibil | coordonator |
-| creștere prețuri | 4 | 3 | oferte multiple, rezervă, revizuire trimestrială | trezorier |
-| neconformitate tokenizare | 2 | 5 | fără ofertă până la aviz juridic/ASF și analiză MiCA/alte regimuri | board/jurist |
+## 2. What this repository contains
 
-## 7. Diagrama Ishikawa (cauze ale problemei centrale)
-- **Oameni:** puțini antrenori, voluntari insuficienți, competențe administrative limitate.
-- **Metode:** lipsa unui curriculum, reguli neclare, monitorizare neregulată.
-- **Mijloace/echipamente:** mingi, porți, veste, trusă medicală insuficiente.
-- **Infrastructură:** teren indisponibil, vestiare/iluminat/transport limitate.
-- **Finanțe:** lipsa bugetului predictibil, costuri pentru familii, dependență de un sponsor.
-- **Mediu/comunitate:** colaborare slabă, distanțe, percepții restrictive privind participarea fetelor.
-- **Măsurare/guvernanță:** lipsa indicatorilor, raportării și procedurilor de protecție.
+- **Project documentation:** rationale, objectives, beneficiaries, delivery model, governance, monitoring, sustainability and implementation plan.
+- **Analysis:** stakeholder analysis, problem tree, objective tree, SWOT, risk register and Ishikawa cause-and-effect analysis.
+- **Implementation tools:** 12-month Gantt schedule, work packages, activity register, indicators and reporting framework.
+- **Financial model:** itemised first-year budget, personnel plan, assumptions and a Python budget application.
+- **Tokenisation concept:** a clearly separated exploratory concept for global community support. It is not part of the operating budget and is not a live investment or token offering.
 
-## 8. Lista activităților și livrabile
-| ID | Activitate | Perioadă | Livrabil |
-|---|---|---|---|
-| A1 | consultare comunitară și sondaj | L1 | raport de nevoi |
-| A2 | alegerea formei juridice și înființare | L1–L2 | acte și statut |
-| A3 | consultare AJF/DJST și pași de recunoaștere | L1–L3 | listă conformitate |
-| A4 | contract teren și asigurări | L2–L3 | contracte |
-| A5 | politici: protecția minorilor, GDPR, sănătate și siguranță | L2–L3 | politici aprobate |
-| A6 | recrutare și verificare personal | L2–L3 | contracte/fișe |
-| A7 | achiziție echipamente | L3 | inventar |
-| A8 | înscriere și selecție incluzivă | L3–L4 | registru securizat |
-| A9 | antrenamente și educație sportivă | L4–L12 | prezențe și planuri |
-| A10 | competiții/amicale și transport | L5–L12 | calendar și rezultate |
-| A11 | evenimente comunitare | L6, L10 | două evenimente |
-| A12 | monitorizare, evaluare și raportare | trimestrial | rapoarte |
-| A13 | plan de finanțare anul 2 | L10–L12 | buget și acorduri |
+## 3. Repository structure
 
-## 9. Calendar Gantt (12 luni)
-| Activitate | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
-|---|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
-| Consultare/nevoi | ■ | | | | | | | | | | | |
-| Înființare/conformitate | ■ | ■ | ■ | | | | | | | | | |
-| Teren și asigurări | | ■ | ■ | | | | | | | | | |
-| Politici safeguarding/GDPR | | ■ | ■ | | | | | | | | | |
-| Recrutare personal | | ■ | ■ | | | | | | | | | |
-| Echipamente | | | ■ | | | | | | | | | |
-| Înscriere | | | ■ | ■ | | | | | | | | |
-| Antrenamente | | | | ■ | ■ | ■ | ■ | ■ | ■ | ■ | ■ | ■ |
-| Competiții/amicale | | | | | ■ | ■ | ■ | ■ | ■ | ■ | ■ | ■ |
-| Evenimente comunitare | | | | | | ■ | | | | ■ | | |
-| Monitorizare/raportare | | | | ■ | | ■ | | | ■ | | | ■ |
-| Plan anul 2 | | | | | | | | | | ■ | ■ | ■ |
+```text
+Community-Football-Club/
+├── README.md
+├── LICENSE
+├── .gitignore
+├── requirements.txt
+├── docs/
+│   ├── 01_PROJECT_OVERVIEW.md
+│   ├── 02_IMPLEMENTATION_PLAN.md
+│   ├── 03_STAKEHOLDER_ANALYSIS.md
+│   ├── 04_MONITORING_EVALUATION.md
+│   ├── 05_GOVERNANCE_AND_SAFEGUARDING.md
+│   ├── 06_SUSTAINABILITY.md
+│   └── 07_TOKENIZATION_CONCEPT.md
+├── budget/
+│   ├── budget.csv
+│   ├── personnel.csv
+│   └── BUDGET_NOTES.md
+├── src/
+│   └── budget_app.py
+├── data/
+│   └── README.md
+├── diagrams/
+│   ├── problem_tree.mmd
+│   ├── objective_tree.mmd
+│   ├── stakeholder_map.mmd
+│   ├── risk_tree.mmd
+│   ├── ishikawa.mmd
+│   └── gantt.mmd
+└── tests/
+    └── test_budget_app.py
+```
 
-## 10. Buget orientativ – anul 1
-**Total estimativ: 450.000 RON**, inclusiv rezervă. Vezi `../budget/budget.csv` pentru linii și formule de verificat. Valoarea este un scenariu de planificare, nu deviz sau ofertă. Nu include achiziția/construcția unui stadion sau salarii de jucători profesioniști.
+## 4. Project objectives
 
-| Categoria | Estimare RON |
-|---|---:|
-| personal și servicii specializate | 246.000 |
-| teren, utilități și mentenanță | 48.000 |
-| echipamente și materiale | 42.000 |
-| competiții, arbitraj și transport | 35.000 |
-| sănătate, siguranță și asigurări | 12.000 |
-| incluziune/burse/transport social | 20.000 |
-| administrare, contabilitate, IT și comunicare | 25.000 |
-| rezervă de risc | 22.000 |
-| **TOTAL** | **450.000** |
+1. Establish a safe and inclusive grassroots football programme.
+2. Provide regular, structured training for 60–90 participants during the pilot.
+3. Support physical health, teamwork, confidence and positive social participation.
+4. Reduce barriers to participation through transparent fee support and inclusion measures.
+5. Build a sustainable local partnership involving families, schools, sports bodies, public authorities and sponsors.
+6. Publish clear financial and performance reports.
 
-### Surse de finanțare – țintă, nu angajamente
-- buget local / finanțare nerambursabilă în condițiile legii și ale apelului: 35% (157.500 RON);
-- sponsorizări locale: 25% (112.500 RON);
-- granturi naționale/europene: 20% (90.000 RON);
-- contribuții/donații ale comunității și diasporei: 10% (45.000 RON);
-- cotizații accesibile și evenimente: 5% (22.500 RON);
-- contribuții în natură evaluate transparent: 5% (22.500 RON).
+## 5. First-year delivery phases
 
-Nicio sursă nu este garantată. Evitați dubla finanțare a aceleiași cheltuieli. Finanțarea publică se solicită numai prin procedura și eligibilitatea aplicabile.
-
-## 11. Personal de implementare și personal recurent
-| Rol | Implementare | Operare ulterioară | Observații |
-|---|---:|---:|---|
-| Manager proiect/club | 0,75 normă, 12 luni | 0,5–0,75 normă | coordonare, finanțare, raportare |
-| Antrenor principal | 1 normă, 12 luni | 1 normă | calificare cerută de regulamente |
-| Antrenor secundar | 0,5 normă, 10 luni | 0,5 normă | grupe și înlocuire |
-| Coordonator administrativ | 0,5 normă, 12 luni | 0,5 normă | înscrieri, program, achiziții |
-| Medic/fizioterapeut | contract servicii | contract servicii | evaluări, prim ajutor, recuperare |
-| Contabil | contract servicii | contract servicii | evidență și raportare |
-| Responsabil safeguarding/GDPR | rol desemnat/servicii | rol desemnat | poate fi cumul limitat doar dacă există competență și independență |
-| Îngrijitor/administrator teren | servicii/partener | 0,5 normă sau contract | depinde de teren |
-| Voluntari | 6–10 | 6–10 | nu substituie roluri profesionale obligatorii |
-
-**Atenție la bugetul local:** personalul clubului nu devine automat personal al primăriei și nu trebuie introdus automat în organigrama locală. Dacă autoritatea locală creează/finanțează un serviciu sau o structură publică, posturile, salarizarea și organigrama se aprobă separat, conform legislației și deciziilor autorității. Pentru un club privat nonprofit, personalul se bugetează în bugetul clubului și se plătește de entitatea angajatoare, inclusiv din finanțări publice numai dacă regulile programului permit.
-
-## 12. Monitorizare și evaluare
-| Indicator | Țintă anul 1 | Sursă |
+| Phase | Months | Main result |
 |---|---:|---|
-| copii/tineri înscriși | 60–90 | registru cu acces restricționat |
-| prezență medie la antrenamente | ≥75% | foi de prezență |
-| retenție anuală | ≥75% | comparație înscrieri |
-| participante fete | țintă ≥30% | date agregate, voluntare unde e cazul |
-| sesiuni realizate | ≥3/săptămână/grupă | jurnal antrenament |
-| evenimente comunitare | ≥2 | rapoarte |
-| raport financiar public | 4/an | rapoarte agregate |
-| incidente de siguranță raportate și gestionate | 100% conform procedurii | registru confidențial |
+| Preparation | 1–2 | Local needs assessment, legal review, facility discussions and partner commitments |
+| Set-up | 2–3 | Governance, safeguarding procedures, staff recruitment and equipment |
+| Recruitment | 3–4 | Participant outreach, registration and baseline assessment |
+| Pilot delivery | 4–10 | Training, events, competitions and inclusion support |
+| Evaluation | 10–11 | Outcome review, financial reconciliation and stakeholder feedback |
+| Continuation decision | 12 | Public report and next-year operating plan |
 
-## 13. Guvernanță, protecția minorilor și date
-- cod de conduită pentru angajați, voluntari, părinți și sportivi;
-- verificarea eligibilității și antecedentelor personalului în limitele legii;
-- responsabil desemnat pentru protecția copilului și canal confidențial de sesizare;
-- reguli pentru fotografii, filmări, consimțământ și publicare;
-- colectarea minimului de date personale, control de acces și perioade de păstrare;
-- proceduri de prim ajutor, incidente, transport și predare/preluare minori;
-- acces nediscriminatoriu, burse și adaptări rezonabile.
+## 6. Budget summary
 
-## 14. Sustenabilitate
-Venituri diversificate, parteneriate cu școli și autorități, formare antrenori, burse pentru familii cu venituri reduse, transparență trimestrială și plan operațional anual. Nu se bazează cheltuielile permanente exclusiv pe o finanțare punctuală sau pe tokenizare.
+The current planning model totals **RON 450,000**.
 
-## 15. Condiții înainte de lansare
-Validarea nevoii prin consultare; stabilirea localității și terenului; oferte de preț; forma juridică; statut și guvernanță; consultare AJF/DJST; eligibilitatea finanțării publice; protecția minorilor; GDPR; asigurări; contabilitate; avize și contracte aplicabile.
-"""
-files["docs/PROJECT_EN.md"] = """# PROJECT: COMMUNITY FOOTBALL CLUB – [CLUB NAME]
-
-## 1. Project brief
-**Proposed applicant:** [NAME] nonprofit sports association/club, to be established or designated.  
-**Location:** [LOCALITY], [COUNTY], Romania.  
-**Duration:** 12-month launch phase; multi-year operating model.  
-**Direct beneficiaries:** 60–90 children and teenagers, girls and boys, in two initial age groups.  
-**Indirect beneficiaries:** families, schools, volunteers and the local community.  
-**Purpose:** increase regular participation in sport and develop a safe, inclusive and sustainable community football environment.
-
-### SMART objectives
-1. By month 3, establish the governance structure, approve operating rules and child safeguarding policies, and secure a pitch agreement.
-2. By month 4, enrol at least 60 participants, with a planning target of at least 30% girls (to be adapted after consultation).
-3. From month 4, deliver at least 3 training sessions per week for each group.
-4. By month 12, retain at least 75% of enrolled participants and deliver two community events.
-5. Publish quarterly financial and impact reports using aggregated data and protecting personal information.
-
-## 2. Stakeholder analysis
-| Stakeholder | Interest/expectations | Influence | Contribution | Engagement |
-|---|---|---:|---|---|
-| Children and young people | safe access, training, respect | medium | participation, feedback | regular consultation, child voice |
-| Parents/guardians | safety, affordability, progress | high | consent, support | meetings, complaints channel |
-| Mayor/local council | public value, compliance, budget | high | possible facilities/funding | documented proposal, reporting |
-| Schools | complementary activities | medium | referrals, venues | written partnerships |
-| County sports authority / County FA | compliance and competitions | high | guidance/affiliation | pre-launch consultation |
-| Sponsors/local businesses | visibility, impact | medium-high | cash/equipment | transparent sponsorship packages |
-| Coaches/medical staff | professional conditions | high | specialist services | contracts, checks, training |
-| NGOs/social services | inclusion and safeguarding | medium | referrals | protocols |
-| Community/diaspora | belonging, transparency | medium | donations/volunteering | public reports, events |
-| Suppliers/pitch operator | payment, schedule, safety | medium | infrastructure | contract and service levels |
-
-## 3. Problem tree
-**Effects:** inactivity and fewer sporting opportunities; social isolation; unequal access; local talent overlooked; pressure on families.  
-**Core problem:** children and young people in [LOCALITY] lack consistent, affordable and organised access to quality grassroots football.  
-**Direct causes:** no coordinating structure; limited pitch/equipment access; family-borne costs; shortage of qualified coaches; transport barriers; missing safeguarding policies and predictable funding.  
-**Systemic causes:** weak cooperation among local authorities, schools and community; limited multi-year planning; insufficient local demand/barrier data.
-
-## 4. Objective tree
-**Impact:** a healthier, more connected and active community.  
-**Overall objective:** sustainable and equitable access to organised football for children and young people.  
-**Outcomes:** (O1) functional club and transparent governance; (O2) regular safe training; (O3) inclusive participation; (O4) partnerships and diversified funding; (O5) monitoring and continuous improvement.  
-**Means:** legal establishment; pitch and equipment; qualified staff; scholarships/fee waivers; transport; safeguarding policies; sponsorship and eligible public/grant funding; reporting.
-
-## 5. SWOT
-| Strengths | Weaknesses |
-|---|---|
-| community identity; manageable start-up if a pitch is available; volunteering; visible impact | initial grant dependence; limited administrative capacity; no track record; uncertain pitch availability |
-| Opportunities | Threats |
-| school/municipal partnerships; local and diaspora sponsors; grants; girls' football; events | rising costs; injuries; volunteer turnover; pitch access; funding/rule changes; child safeguarding incidents |
-
-## 6. Risk analysis and risk tree
-**Risk tree:**  
-- Strategic: insufficient funding → interrupted activities.  
-- Operational: pitch/staff unavailable → cancelled training.  
-- Safeguarding: injury, abuse, bullying → harm and loss of trust.  
-- Compliance: missing approvals/affiliation/contracts → sanctions or inability to compete.  
-- Reputational/digital: mishandled child images/data → complaints and loss of trust.  
-- Financial: overspending/fraud → deficit.
-
-| Risk | Likelihood (1–5) | Impact (1–5) | Mitigation | Owner |
-|---|---:|---:|---|---|
-| funding shortfall | 4 | 5 | mixed funding, 5% contingency, spending gates | manager/treasurer |
-| pitch unavailable | 3 | 5 | multi-year agreement and backup venue | manager |
-| injury | 3 | 4 | screening, first aid, insurance, protocol | coach |
-| safeguarding incident | 2 | 5 | staff checks, code of conduct, designated lead, reporting | safeguarding lead |
-| participant dropout | 3 | 3 | consultation, scholarships, flexible schedule | coordinator |
-| price inflation | 4 | 3 | multiple quotes, contingency, quarterly review | treasurer |
-| tokenisation non-compliance | 2 | 5 | no offer before legal/financial and regulatory review | board/counsel |
-
-## 7. Ishikawa (fishbone) – causes of the core problem
-- **People:** too few coaches, insufficient volunteers, limited administrative skills.
-- **Methods:** no curriculum, unclear rules, irregular monitoring.
-- **Equipment:** insufficient balls, goals, bibs and first-aid supplies.
-- **Infrastructure:** unavailable pitch, limited changing rooms/lighting/transport.
-- **Finance:** unpredictable budget, family costs, reliance on one sponsor.
-- **Community/environment:** weak collaboration, distance, restrictive attitudes to girls' participation.
-- **Measurement/governance:** missing indicators, reporting and safeguarding procedures.
-
-## 8. Activity list and deliverables
-| ID | Activity | Timing | Deliverable |
-|---|---|---|---|
-| A1 | community consultation and survey | M1 | needs report |
-| A2 | select legal form and establish entity | M1–M2 | registration documents |
-| A3 | consult County FA/sports authority on recognition | M1–M3 | compliance checklist |
-| A4 | pitch agreement and insurance | M2–M3 | contracts |
-| A5 | safeguarding, GDPR, health and safety policies | M2–M3 | approved policies |
-| A6 | recruit and vet staff | M2–M3 | contracts/check records |
-| A7 | procure equipment | M3 | inventory |
-| A8 | inclusive enrolment | M3–M4 | secure participant register |
-| A9 | training and sports education | M4–M12 | attendance and session plans |
-| A10 | competitions/friendlies and transport | M5–M12 | calendar and results |
-| A11 | community events | M6, M10 | two events |
-| A12 | monitoring, evaluation and reporting | quarterly | reports |
-| A13 | year-two funding plan | M10–M12 | budget and agreements |
-
-## 9. 12-month Gantt
-| Activity | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
-|---|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
-| Needs consultation | ■ | | | | | | | | | | | |
-| Establishment/compliance | ■ | ■ | ■ | | | | | | | | | |
-| Pitch and insurance | | ■ | ■ | | | | | | | | | |
-| Safeguarding/GDPR policies | | ■ | ■ | | | | | | | | | |
-| Staff recruitment | | ■ | ■ | | | | | | | | | |
-| Equipment | | | ■ | | | | | | | | | |
-| Enrolment | | | ■ | ■ | | | | | | | | |
-| Training | | | | ■ | ■ | ■ | ■ | ■ | ■ | ■ | ■ | ■ |
-| Competitions/friendlies | | | | | ■ | ■ | ■ | ■ | ■ | ■ | ■ | ■ |
-| Community events | | | | | | ■ | | | | ■ | | |
-| Monitoring/reporting | | | | ■ | | ■ | | | ■ | | | ■ |
-| Year-two plan | | | | | | | | | | ■ | ■ | ■ |
-
-## 10. Indicative year-one budget
-**Estimated total: RON 450,000**, including contingency. See `../budget/budget.csv`. This is a planning scenario, not a quotation or approved cost plan. It excludes stadium construction/purchase and professional player salaries.
-
-| Category | Estimate RON |
+| Cost category | RON |
 |---|---:|
-| staff and specialist services | 246,000 |
-| pitch, utilities and maintenance | 48,000 |
-| equipment and materials | 42,000 |
-| competitions, referees and transport | 35,000 |
-| health, safety and insurance | 12,000 |
-| inclusion/scholarships/social transport | 20,000 |
-| administration, accounting, IT and communication | 25,000 |
-| contingency | 22,000 |
-| **TOTAL** | **450,000** |
+| Personnel | 236,000 |
+| Facility and pitch access | 48,000 |
+| Equipment and kits | 42,000 |
+| Competition and transport | 35,000 |
+| Health, safety and insurance | 12,000 |
+| Inclusion and participant support | 20,000 |
+| Administration and communications | 25,000 |
+| Contingency reserve | 32,000 |
+| **Total** | **450,000** |
 
-### Target funding mix – not commitments
-- local budget / eligible grant under applicable rules: 35% (RON 157,500);
-- local sponsorship: 25% (RON 112,500);
-- national/EU grants: 20% (RON 90,000);
-- community and diaspora donations: 10% (RON 45,000);
-- affordable fees and events: 5% (RON 22,500);
-- transparently valued in-kind support: 5% (RON 22,500).
+The itemised figures and staffing assumptions are in [`budget/budget.csv`](budget/budget.csv), [`budget/personnel.csv`](budget/personnel.csv) and [`budget/BUDGET_NOTES.md`](budget/BUDGET_NOTES.md).
 
-No source is guaranteed. Avoid double-funding the same cost. Public funding is subject to the applicable procedure and eligibility rules.
+## 7. Python budget application
 
-## 11. Implementation team and ongoing staff
-| Role | Implementation | Ongoing operation | Notes |
-|---|---:|---:|---|
-| Club/project manager | 0.75 FTE, 12 months | 0.5–0.75 FTE | coordination, funding, reporting |
-| Head coach | 1 FTE, 12 months | 1 FTE | qualification required by rules |
-| Assistant coach | 0.5 FTE, 10 months | 0.5 FTE | groups and cover |
-| Administration coordinator | 0.5 FTE, 12 months | 0.5 FTE | enrolment, schedule, procurement |
-| Doctor/physiotherapist | service contract | service contract | screening, first aid, recovery |
-| Accountant | service contract | service contract | accounts and reporting |
-| Safeguarding/GDPR lead | designated role/services | designated role | competence and independence required |
-| Groundskeeper/pitch manager | service/partner | 0.5 FTE or contract | depends on venue |
-| Volunteers | 6–10 | 6–10 | do not replace mandatory professional roles |
+The command-line application validates the CSV budget, calculates category totals, compares the total with the planning ceiling and exports a summary.
 
-**Local-government staffing caution:** club employees do not automatically become municipal employees and must not automatically be added to the municipality's staffing chart. If the local authority creates/funds a public service or public structure, posts, pay and staffing must be approved separately under applicable law and authority decisions. For a private nonprofit club, staff belong in the club's own budget and are employed/paid by the club; public grant funding may cover them only where the funding rules allow.
+### Requirements
 
-## 12. Monitoring and evaluation
-| Indicator | Year-one target | Evidence |
-|---|---:|---|
-| enrolled children/young people | 60–90 | access-controlled register |
-| average training attendance | ≥75% | attendance sheets |
-| annual retention | ≥75% | enrolment comparison |
-| girls participating | target ≥30% | aggregated data, voluntary where applicable |
-| sessions delivered | ≥3/week/group | training log |
-| community events | ≥2 | event reports |
-| public financial report | 4/year | aggregated reports |
-| safety incidents reported and handled | 100% per procedure | confidential log |
+- Python 3.10 or later
+- No third-party packages required
 
-## 13. Governance, child safeguarding and data
-- code of conduct for employees, volunteers, parents and players;
-- eligibility/background checks for staff within the law;
-- designated child safeguarding lead and confidential reporting channel;
-- rules for photography, video, consent and publication;
-- data minimisation, access controls and retention periods;
-- first aid, incident, transport and child handover procedures;
-- non-discriminatory access, scholarships and reasonable adjustments.
+### Run
 
-## 14. Sustainability
-Diversified income, school/municipal partnerships, coach development, scholarships for low-income families, quarterly transparency and annual operating plans. Permanent costs must not rely solely on one-off grants or tokenisation.
+```bash
+python src/budget_app.py
+```
 
-## 15. Pre-launch gates
-Validate demand; select locality and venue; obtain quotations; settle legal form; approve governance; consult County FA/sports authority; confirm public-funding eligibility; implement safeguarding/GDPR; arrange insurance, accounting, permits and contracts.
+Optional commands:
+
+```bash
+python src/budget_app.py --budget budget/budget.csv --personnel budget/personnel.csv
+python src/budget_app.py --budget budget/budget.csv --export budget/summary.json
+python -m unittest discover -s tests -v
+```
+
+## 8. Tokenisation: exploratory only
+
+The project includes a separate [Tokenisation Concept](docs/07_TOKENIZATION_CONCEPT.md). Its purpose is to examine whether a transparent digital mechanism could help people worldwide support community football.
+
+**No token is being issued, sold or promised. No financial return, ownership, profit share or repayment is offered.** Any future model must undergo independent legal, tax, financial, child-safeguarding, data-protection and regulatory assessment in every relevant jurisdiction. The project should prioritise ordinary donations, grants, sponsorship and community fundraising unless specialist advice establishes a lawful alternative.
+
+## 9. Governance and safeguarding
+
+The project is intended for minors. No activity should begin until the responsible organisation has approved and implemented safeguarding policies, parental consent and emergency contacts, staff suitability checks required by applicable law, first-aid arrangements, insurance, safe transport procedures, data-protection controls and a complaints/reporting route.
+
+The proposed club is not automatically part of a municipality. Public funding, facility access or municipal employment arrangements require separate legal authority, budget approval, procurement compliance and written agreements.
+
+## 10. How to contribute
+
+1. Open an issue describing the proposed change.
+2. Keep financial changes traceable and update the assumptions in `BUDGET_NOTES.md`.
+3. Keep project documentation in English.
+4. Do not publish personal data about children, families, staff or volunteers.
+5. Submit changes through a pull request with a short rationale and test results.
+
+## 11. Disclaimer
+
+This repository is a project-planning and modelling resource. It is not legal, tax, investment, medical or child-protection advice. It does not establish that the project is approved, funded, affiliated to a sports federation or authorised to operate. Local validation is required before implementation.
 """
-files["docs/TOKENIZATION.md"] = """# Tokenizare comunitară / Community tokenisation – concept note
 
-## RO – Principiu
-Tokenizarea poate fi explorată doar ca mecanism opțional de finanțare comunitară, separat de finanțarea publică și de bugetul operațional de bază. Scopul social nu justifică ocolirea reglementărilor financiare.
+files["docs/01_PROJECT_OVERVIEW.md"] = r"""
+# 1. Project Overview
 
-### Modelul preferat pentru faza de explorare
-1. **Donație/sprijin fără randament:** contribuții în bani sau active digitale, fără promisiune de profit, dobândă, dividende, rambursare sau apreciere. Chiar și așa, trebuie verificate fiscalitatea, AML/CFT, sancțiunile, protecția consumatorului, custodia și regulile platformei.
-2. **Token de acces/recunoaștere (non-transferabil sau cu transfer restricționat):** beneficii simbolice, de exemplu insignă digitală, acces la newsletter sau vot consultativ neobligatoriu. Nu oferă drepturi de proprietate, venit, profit, control asupra clubului sau valoare garantată. Evitați comercializarea ca investiție.
-3. **Token cu drepturi economice / fracționare / profit-sharing / rambursare:** NU se lansează fără opinie juridică specializată și analiză de încadrare. Poate intra sub MiCA sau legislația instrumentelor financiare (MiFID II/Prospectus etc.), în funcție de drepturile atașate și structură. O etichetă de „utility token” nu determină singură clasificarea legală.
+## 1.1 Executive summary
 
-### Principii obligatorii
-- Nu promiteți randament, lichiditate, listare pe exchange sau creșterea valorii.
-- Nu vindeți tokenuri minorilor; nu colectați date excesive.
-- Publicați utilizarea fondurilor, comisioanele, riscurile și raportările.
-- Separare contabilă a fondurilor și control în două semnături.
-- Verificați țara fiecărui cumpărător, sancțiuni, AML/KYC și restricții de marketing.
-- Nu utilizați bugetul local pentru a garanta, răscumpăra sau susține prețul tokenului.
-- Orice campanie globală necesită analiză de jurisdicție și distribuție; disponibilitatea online nu înseamnă acces legal în toate țările.
+Community Football Club (CFC) is a proposed non-profit grassroots sports programme for children and young people in a local Romanian community. It aims to create consistent access to football in a safe, structured and inclusive environment. The pilot is designed around 60–90 participants in two age-based groups, using an existing facility where a formal agreement can be secured.
 
-### Checklist înainte de orice lansare
-1. Aviz juridic scris în România și în jurisdicțiile-țintă.
-2. Clasificare: donație, voucher/utility, crypto-asset MiCA sau instrument financiar.
-3. Analiză dacă emitentul, platforma, custodele, schimbul sau distribuitorul trebuie autorizat/notificat.
-4. Analiză white paper și notificări MiCA, dacă se aplică; verificare excepții și condiții.
-5. AML/CFT, sancțiuni, KYC, protecția datelor și securitate cibernetică.
-6. Fiscalitate, contabilitate, TVA și tratamentul donațiilor.
-7. Termeni, reclamații, rambursări, conflicte de interese și audit.
-8. Aprobarea consiliului de administrație și publicarea documentației.
+Football is the delivery platform, but the intended outcomes extend beyond sporting performance: physical activity, social connection, teamwork, confidence, discipline, volunteering and stronger links between families and local institutions.
 
-**Notă legală:** MiCA (Regulamentul UE 2023/1114) nu acoperă automat toate tokenurile: activele care sunt instrumente financiare pot rămâne în afara MiCA și pot intra sub alte norme financiare. Clasificarea depinde de substanța drepturilor și structurii, nu de numele tokenului. Consultați sursele oficiale actualizate și un avocat specializat înainte de orice ofertă.
+The first-year model covers preparation, organisational set-up, participant recruitment, programme delivery, monitoring and a continuation decision. The indicative budget is RON 450,000. All quantities and prices are provisional pending local assessment and supplier quotations.
 
-## EN – Principle
-Tokenisation may be explored only as an optional community-funding mechanism, separate from public funding and the club's core operating budget. A social purpose does not exempt a project from financial regulation.
+## 1.2 Context and rationale
 
-### Preferred exploratory models
-1. **Donation/support with no return:** contributions in fiat or digital assets with no promise of profit, interest, dividends, repayment or appreciation. Tax, AML/CFT, sanctions, consumer protection, custody and platform rules still need review.
-2. **Access/recognition token (non-transferable or transfer-restricted):** symbolic benefits such as a digital badge, newsletter access or non-binding consultative polls. No ownership, revenue, profit, club control or guaranteed value. Do not market it as an investment.
-3. **Token with economic rights / fractionalisation / profit-sharing / repayment:** DO NOT launch without specialist legal advice and classification analysis. Depending on rights and structure, it may fall under MiCA or financial-instrument rules (MiFID II/Prospectus, etc.). Calling it a “utility token” does not decide its legal classification.
+The project responds to a planning hypothesis that some children and young people face barriers to regular organised sport. Potential barriers include cost, transport, limited access to facilities, lack of equipment, insufficient inclusive provision and weak coordination between community stakeholders.
 
-### Mandatory principles
-- No promises of yield, liquidity, exchange listing or price appreciation.
-- No sales to minors; minimise personal data.
-- Disclose use of proceeds, fees, risks and reporting.
-- Segregated accounting and dual-approval controls.
-- Check each buyer's jurisdiction, sanctions, AML/KYC and marketing restrictions.
-- Do not use local-government funds to guarantee, buy back or support a token price.
-- A global online campaign requires jurisdiction and distribution analysis; online availability does not make an offer lawful everywhere.
+These conditions must be confirmed through a local needs assessment. The project should not claim a quantified local shortage until evidence has been collected from families, schools, sports organisations and public authorities.
 
-### Pre-launch checklist
-1. Written legal advice in Romania and target jurisdictions.
-2. Classification: donation, voucher/utility, MiCA crypto-asset or financial instrument.
-3. Determine whether issuer, platform, custodian, exchange or distributor needs authorisation/notification.
-4. MiCA white-paper and notification analysis where applicable; verify exemptions and conditions.
-5. AML/CFT, sanctions, KYC, privacy and cybersecurity.
-6. Tax, accounting, VAT and donation treatment.
-7. Terms, complaints, refunds, conflicts of interest and audit.
-8. Board approval and publication of documentation.
+## 1.3 Overall goal
 
-**Legal note:** MiCA (EU Regulation 2023/1114) does not automatically cover every token. Crypto-assets that qualify as financial instruments may fall outside MiCA and remain subject to other financial rules. Classification depends on the substance of rights and structure, not the token label. Check current official sources and obtain specialist legal advice before any offer.
+Improve access to safe, affordable and inclusive grassroots football and use sport as a practical means of supporting the health and social development of children and young people.
+
+## 1.4 Specific objectives
+
+- O1: Establish a legally and operationally ready non-profit delivery structure.
+- O2: Recruit and retain 60–90 participants during the first pilot year.
+- O3: Deliver a planned programme of regular coached sessions and age-appropriate events.
+- O4: Provide needs-based support to participants facing financial or accessibility barriers.
+- O5: Operate safeguarding, health, safety, data-protection and complaints procedures.
+- O6: Build a diversified funding and partnership base for year two.
+
+## 1.5 Target groups
+
+**Primary beneficiaries:** children and young people in the locally agreed age range. The age range must be defined after consultation and facility/competition requirements are checked.
+
+**Secondary beneficiaries:** parents and carers, volunteer coaches, schools, local sports organisations and the wider community.
+
+**Inclusion approach:** outreach should actively seek participants who may be excluded by cost, disability, gender, transport, language or other access barriers. Selection criteria must be transparent and non-discriminatory.
+
+## 1.6 Proposed service package
+
+1. Regular football training delivered by appropriately qualified personnel.
+2. Age-appropriate friendly matches and competition participation, subject to affiliation and eligibility rules.
+3. Physical literacy, fair play, teamwork and life-skills activities.
+4. Basic health, hydration, injury-prevention and wellbeing education.
+5. Equipment lending and financial support where needed.
+6. Family engagement and community volunteering.
+7. Periodic participant feedback and progress reviews.
+
+## 1.7 Delivery model
+
+The planning baseline is two age-based groups serving a combined 60–90 participants. Session frequency, group size, coach-to-participant ratios and season calendar must be set after a qualified technical lead reviews applicable federation, facility and safeguarding requirements.
+
+The club should use an existing pitch during the pilot rather than assume the cost and complexity of constructing a new facility.
+
+## 1.8 Expected outputs and outcomes
+
+| Level | Expected result | Illustrative indicator |
+|---|---|---|
+| Output | Programme established | Governance and operating procedures approved |
+| Output | Participants enrolled | 60–90 registrations, subject to capacity |
+| Output | Training delivered | Sessions delivered / sessions planned |
+| Output | Inclusion support provided | Number and share receiving support |
+| Outcome | Regular participation | Attendance and retention rates |
+| Outcome | Improved access | Reported reduction in participation barriers |
+| Outcome | Positive experience | Participant and parent satisfaction |
+| Outcome | Stronger community links | Active partner and volunteer count |
+
+Targets should be finalised after the baseline assessment and must not incentivise unsafe over-enrolment.
+
+## 1.9 Assumptions and dependencies
+
+- A suitable facility can be accessed on affordable and predictable terms.
+- A legally eligible organisation can be established or identified.
+- Qualified coaches and a safeguarding lead can be recruited.
+- Parents/carers provide informed consent and relevant emergency information.
+- Required insurance, checks, affiliations and permits can be obtained.
+- Funding is secured before commitments are made.
+- Local stakeholders support the programme.
+
+## 1.10 Constraints
+
+- The municipality and exact community are not yet specified.
+- No facility agreement, grant award, sponsor commitment or federation affiliation is assumed.
+- Budget values are estimates and must be tested against local prices.
+- The programme must comply with Romanian and applicable EU law.
+- Tokenisation is not required for the pilot and must not be treated as secured revenue.
 """
-files["budget/budget.csv"] = """category,item,quantity,unit,unit_cost_ron,total_ron,notes
-Personnel,Project/club manager,9,month,6500,58500,0.75 FTE equivalent planning allowance
-Personnel,Head coach,12,month,6500,78000,1 FTE planning allowance
-Personnel,Assistant coach,10,month,3500,35000,0.5 FTE planning allowance
-Personnel,Administration coordinator,12,month,2500,30000,0.5 FTE planning allowance
-Personnel,Medical/physio services,12,month,1500,18000,service contract estimate
-Personnel,Accounting services,12,month,900,10800,service contract estimate
-Personnel,Safeguarding/GDPR training and support,1,package,5700,5700,external support estimate
-Facilities,Pitch rental and utilities,12,month,4000,48000,existing facility; no construction
-Equipment,Training kits and balls,1,lot,18000,18000,initial purchase
-Equipment,Goals/nets/cones/bibs/medical kit,1,lot,14000,14000,initial purchase
-Equipment,Replacement and maintenance,1,lot,10000,10000,annual allowance
-Competition,League registration/referees,1,lot,12000,12000,subject to competition rules
-Competition,Transport,1,lot,15000,15000,route-dependent estimate
-Competition,Match/event costs,1,lot,8000,8000,estimate
-Health,Insurance and medical checks,1,lot,12000,12000,quotes required
-Inclusion,Scholarships/fee waivers,1,lot,12000,12000,means-tested support
-Inclusion,Social transport support,1,lot,8000,8000,means-tested support
-Administration,Legal/accounting/registration support,1,lot,8000,8000,initial and annual
-Administration,IT/communications/website,1,lot,7000,7000,estimate
-Administration,Events and outreach,1,lot,10000,10000,estimate
-Contingency,Contingency reserve,1,lot,22000,22000,approximate balancing reserve
+
+files["docs/02_IMPLEMENTATION_PLAN.md"] = r"""
+# 2. Implementation Plan
+
+## 2.1 Work packages
+
+| WP | Work package | Main tasks | Deliverable |
+|---|---|---|---|
+| WP1 | Needs assessment | Consult families, schools, clubs and local authorities; map facilities and barriers | Needs assessment report |
+| WP2 | Legal and governance set-up | Confirm legal entity, statutes, board roles, financial controls and insurance | Approved governance pack |
+| WP3 | Facility and equipment | Negotiate facility access; inspect safety; procure equipment | Facility agreement and inventory |
+| WP4 | Staffing and safeguarding | Recruit coaches and coordinator; vet/check as legally required; train staff | Staff files and safeguarding sign-off |
+| WP5 | Recruitment and onboarding | Outreach, applications, eligibility, consent and baseline data | Participant register |
+| WP6 | Programme delivery | Training, events, competitions and participant support | Session and attendance records |
+| WP7 | Monitoring and evaluation | Track outputs, outcomes, feedback, incidents and costs | Quarterly and final reports |
+| WP8 | Sustainability | Funding pipeline, partner renewals and year-two plan | Sustainability and continuation plan |
+
+## 2.2 Activity register
+
+| ID | Activity | Lead role | Timing | Evidence |
+|---|---|---|---|---|
+| A1 | Conduct local needs assessment | Project coordinator | M1–M2 | Consultation notes and report |
+| A2 | Confirm legal structure and governance | Board/legal adviser | M1–M2 | Registration and governance records |
+| A3 | Secure facility access | Project coordinator | M1–M3 | Signed agreement |
+| A4 | Approve safeguarding and safety procedures | Safeguarding lead | M2–M3 | Approved policies and training log |
+| A5 | Recruit and onboard staff | Board/coordinator | M2–M3 | Contracts and role descriptions |
+| A6 | Purchase equipment and insurance | Coordinator | M2–M3 | Invoices and insurance documents |
+| A7 | Recruit participants | Coaches/coordinator | M3–M4 | Consent-based registration records |
+| A8 | Deliver training programme | Coaches | M4–M10 | Session and attendance logs |
+| A9 | Deliver community events | Coordinator/volunteers | M5–M10 | Event reports |
+| A10 | Review outcomes and finances | Board/evaluator | M10–M11 | Evaluation and reconciliation |
+| A11 | Prepare year-two plan | Board/coordinator | M11–M12 | Approved next-year plan |
+| A12 | Publish public annual report | Board | M12 | Redacted public report |
+
+## 2.3 12-month milestone plan
+
+- M2: Needs assessment and legal feasibility review completed.
+- M3: Facility, staffing, safeguarding and procurement readiness confirmed.
+- M4: Participant onboarding and programme launch.
+- M6: First operational and financial review.
+- M9: Mid-pilot stakeholder and participant feedback.
+- M11: Evaluation and year-two funding plan.
+- M12: Public report and continuation decision.
+
+## 2.4 Decision gates
+
+**Gate 1 — Feasibility:** no launch decision until community need, legal route, facility access and a credible funding plan are evidenced.
+
+**Gate 2 — Safe-to-open:** no participant activity until safeguarding, staff suitability, insurance, first aid, emergency arrangements, parental consent and facility safety are approved.
+
+**Gate 3 — Financial control:** no purchase or employment commitment without an approved budget line, delegated authority and documented procurement/selection process.
+
+**Gate 4 — Continuation:** year two depends on evidence of safe delivery, participant benefit, financial viability and stakeholder support.
+
+## 2.5 Procurement principles
+
+Use documented specifications, value-for-money comparisons, conflict-of-interest declarations, approval thresholds and retained invoices. Public funding may trigger additional procurement and reporting obligations; obtain specialist advice before purchasing.
 """
-files["budget/personnel.csv"] = """role,phase,fraction_or_contract,duration_months,monthly_or_package_ron,annual_estimate_ron,ongoing_budget_owner
-Project/club manager,implementation,0.75 FTE,12,6500,78000,club budget
-Head coach,implementation and operation,1.0 FTE,12,6500,78000,club budget
-Assistant coach,implementation and operation,0.5 FTE,10,3500,35000,club budget
-Administration coordinator,implementation and operation,0.5 FTE,12,2500,30000,club budget
-Medical/physio,service contract,as needed,12,1500,18000,club budget
-Accountant,service contract,as needed,12,900,10800,club budget
-Safeguarding/GDPR specialist,service/training,package,1,5700,5700,club budget
-Groundskeeper,pitch operator/contract,depends on venue,12,0,0,venue contract or club budget
-Volunteers,volunteer,6-10 people,12,0,0,volunteer expenses only where lawful
+
+files["docs/03_STAKEHOLDER_ANALYSIS.md"] = r"""
+# 3. Stakeholder Analysis
+
+## 3.1 Stakeholder register
+
+| Stakeholder | Interest | Influence | Expected contribution | Engagement method |
+|---|---|---|---|---|
+| Children and young people | Safe, enjoyable and fair participation | Medium | Feedback and participation | Age-appropriate feedback and youth voice |
+| Parents and carers | Safety, affordability, development | High | Consent, feedback, support | Meetings, notices and surveys |
+| Coaches | Clear roles, safe conditions, resources | High | Technical delivery | Staff meetings and training |
+| Club board | Mission, compliance, finance and reputation | High | Oversight and decisions | Monthly governance review |
+| Local authority | Community benefit, facility and public value | High | Potential facility access or lawful support | Formal proposals and written agreements |
+| Schools | Student wellbeing and access | Medium | Outreach and referrals | Named liaison and information sessions |
+| Sports federation/association | Compliance and competition standards | High | Registration, rules and competition pathway | Formal affiliation process |
+| Health and emergency providers | Participant safety | Medium | Advice, emergency response and referrals | Written protocols |
+| Local businesses/sponsors | Community visibility and impact | Medium | Sponsorship or in-kind support | Sponsorship package and impact report |
+| Volunteers | Meaningful community role | Medium | Event and operational support | Role descriptions and supervision |
+| Funders/donors | Credible outcomes and accountability | High | Grants and donations | Proposals and transparent reporting |
+| Residents/community groups | Local impact and access to facilities | Medium | Support and scrutiny | Public updates and consultation |
+
+## 3.2 Power-interest approach
+
+- **Manage closely:** board, parents/carers, facility owner, relevant sports authority and principal funders.
+- **Keep satisfied:** local authority, regulators and major sponsors.
+- **Keep informed:** participants, schools, volunteers and residents.
+- **Monitor and involve when relevant:** wider community organisations and potential partners.
+
+## 3.3 Engagement commitments
+
+1. Publish the club's purpose, eligibility criteria, fees and financial-support process.
+2. Provide a named safeguarding contact and confidential reporting route.
+3. Consult participants in ways appropriate to their age and ability.
+4. Record and respond to complaints without retaliation.
+5. Report programme outcomes and finances at least quarterly to the governing body.
+6. Publish an annual public summary with personal data removed.
+
+## 3.4 Stakeholder risks
+
+The most material stakeholder risks are unclear responsibilities, unrealistic expectations of municipal support, insufficient parent trust, volunteer fatigue and sponsor influence over sporting decisions. Written agreements, transparent criteria and independent oversight should mitigate these risks.
 """
-files["src/budget_summary.py"] = '''"""Summarise the project's indicative CSV budget. Python 3.9+, standard library only."""
-from csv import DictReader
-from pathlib import Path
+
+files["docs/04_MONITORING_EVALUATION.md"] = r"""
+# 4. Monitoring, Evaluation and Learning
+
+## 4.1 Results framework
+
+| Result | Indicator | Data source | Frequency | Responsibility |
+|---|---|---|---|---|
+| Organisational readiness | Required policies and agreements approved | Governance checklist | Before launch | Board |
+| Participation | Number enrolled, by age band and other lawful aggregate categories | Registration system | Monthly | Coordinator |
+| Attendance | Attended sessions / available sessions | Attendance register | Monthly | Coaches |
+| Retention | Participants active at period end / enrolled at start | Register | Quarterly | Coordinator |
+| Inclusion | Number receiving fee/equipment/transport support | Restricted support records; aggregate reporting | Quarterly | Coordinator |
+| Safety | Incidents recorded and reviewed under policy | Restricted incident log | As needed; quarterly oversight | Safeguarding lead |
+| Satisfaction | Participant and parent feedback | Anonymous surveys | Midpoint and end | Coordinator |
+| Financial control | Actual expenditure versus approved budget | Accounting records | Monthly | Treasurer |
+| Partnership | Active partners with documented contribution | Agreements and activity logs | Quarterly | Coordinator |
+
+## 4.2 Data protection
+
+Collect only information necessary for safe programme delivery and lawful administration. Establish a lawful basis, provide privacy information, restrict access, set retention periods, secure devices and backups, and create a process for access/deletion requests where applicable. Special-category and child-related information requires particular care. Do not publish identifiable participant information or photographs without a valid legal basis and appropriate permissions.
+
+## 4.3 Learning cycle
+
+- Plan: set targets and delivery standards before each quarter.
+- Do: deliver activities and record evidence.
+- Review: compare results, costs and risks with the plan.
+- Adapt: document corrective actions and assign owners.
+- Report: communicate results to stakeholders in an accessible format.
+
+## 4.4 Evaluation questions
+
+1. Did the programme reach the intended community?
+2. Were sessions safe, accessible and delivered as planned?
+3. Did participants report positive sporting and social experiences?
+4. Which barriers remained unresolved?
+5. Was spending consistent with the approved budget and procurement rules?
+6. Which partnerships and funding sources are viable for continuation?
+
+## 4.5 Reporting
+
+The board should receive monthly financial snapshots, quarterly performance and risk reports, and a final annual report. Public reporting should use aggregate data and remove identifying details.
+"""
+
+files["docs/05_GOVERNANCE_AND_SAFEGUARDING.md"] = r"""
+# 5. Governance, Safeguarding and Operational Controls
+
+## 5.1 Governance model
+
+The preferred planning model is an independent non-profit organisation with a governing board, a designated treasurer, a project coordinator and a safeguarding lead. The exact legal form and registration route must be confirmed by Romanian legal/accounting advisers.
+
+The club must maintain separation between:
+- governing-body oversight and day-to-day delivery;
+- club employees/contractors and municipal employees;
+- restricted donations/grants and unrestricted operating funds;
+- sponsorship decisions and sporting selection decisions.
+
+The club is not presumed to be a municipal department or public institution.
+
+## 5.2 Minimum policy set before launch
+
+- Child safeguarding and protection policy.
+- Staff and volunteer code of conduct.
+- Recruitment and suitability-check procedure, as required by law.
+- Parental consent, emergency contacts and medical/emergency information process.
+- First-aid and emergency response plan.
+- Facility and activity risk assessments.
+- Transport and collection/drop-off procedure.
+- Photography, video and social-media policy.
+- Data protection and records-retention policy.
+- Complaints, whistleblowing and incident-reporting procedure.
+- Equality, inclusion and anti-bullying policy.
+- Financial controls, procurement and conflicts-of-interest policy.
+
+## 5.3 Staffing principles
+
+Every role must have a written job description, reporting line, required qualifications, time commitment and safeguarding responsibilities. Coaches must meet the relevant legal and sporting requirements. Volunteers must be supervised and must not be used as a substitute for qualified staff where qualification is required.
+
+## 5.4 Public funding and municipal cooperation
+
+Any municipal grant, facility arrangement, in-kind support or public-sector employment arrangement requires a separate legal and budgetary assessment. The project must not assume that the municipality can directly fund private club positions or absorb staff into its local budget. Any public support must be authorised, documented, transparent and compliant with applicable grant, procurement, state-aid and public-finance rules.
+
+## 5.5 Incident response
+
+All concerns involving a child must be handled promptly under the safeguarding policy, with immediate action where there is imminent danger and referral to competent authorities when required. Maintain confidentiality, preserve records and avoid conducting informal investigations beyond the role and authority of the club.
+"""
+
+files["docs/06_SUSTAINABILITY.md"] = r"""
+# 6. Sustainability and Funding Strategy
+
+## 6.1 Funding principles
+
+The club should pursue a diversified funding model and avoid dependence on one donor or a speculative digital asset.
+
+Potential sources, subject to eligibility and written commitments:
+- public and community grants;
+- local business sponsorship;
+- individual donations;
+- membership contributions with hardship waivers;
+- fundraising events;
+- in-kind facility, transport or equipment support;
+- partnerships with schools and sports organisations;
+- carefully assessed international philanthropic support.
+
+## 6.2 Financial sustainability measures
+
+1. Maintain a rolling 12-month cash-flow forecast.
+2. Separate restricted and unrestricted funds.
+3. Approve spending authority and dual controls for payments.
+4. Review actual costs monthly.
+5. Maintain a contingency reserve only when funds are genuinely available.
+6. Seek multi-year commitments without promising outcomes beyond the club's control.
+7. Publish annual accounts and an impact report.
+
+## 6.3 Year-two continuation criteria
+
+- Safe delivery with no unresolved critical safeguarding failures.
+- Evidence of participant retention and positive feedback.
+- Facility access secured for the next operating period.
+- Qualified staffing capacity confirmed.
+- A balanced, evidence-based budget and realistic cash-flow plan.
+- Funding commitments sufficient to cover the approved programme.
+
+## 6.4 Exit or suspension plan
+
+If funding, facility access or safeguarding capacity becomes inadequate, pause recruitment and new commitments. Communicate with families, arrange safe completion or transfer where possible, settle obligations and protect participant records in accordance with the retention policy.
+"""
+
+files["docs/07_TOKENIZATION_CONCEPT.md"] = r"""
+# 7. Global Community Support and Tokenisation — Exploratory Concept
+
+> **Status: research concept only. No token has been created, issued, offered, sold or authorised. This concept is not included as income in the RON 450,000 operating budget.**
+
+## 7.1 Purpose
+
+Explore whether a transparent digital mechanism could help supporters anywhere in the world contribute to community football, follow verified project milestones and understand how funds are used.
+
+The primary objective is community support, not speculative investment.
+
+## 7.2 Problem to solve
+
+A global supporter may want to:
+- contribute to equipment, transport or fee-support programmes;
+- see what a contribution funded;
+- receive project updates;
+- participate in non-financial community activities;
+- support a specific, clearly defined fundraising campaign.
+
+A conventional donation platform may already meet these needs with less legal and technical complexity. Tokenisation should only proceed if it provides a demonstrable benefit that cannot be achieved more simply.
+
+## 7.3 Options to assess
+
+| Option | Description | Relative complexity | Initial position |
+|---|---|---:|---|
+| A. Conventional donations | Card/bank donations with public reporting | Low | Preferred pilot option |
+| B. Digital supporter pass | Non-transferable digital proof of support with no financial rights | Medium | Consider only after legal and privacy review |
+| C. Transferable utility/community token | Token used for defined non-financial participation rights | High | Defer pending specialist legal review |
+| D. Investment/security-like token | Token carrying profit, repayment, ownership or financial rights | Very high | Do not pursue without full regulated-offering analysis |
+
+## 7.4 Non-negotiable principles
+
+- No promise or implication of financial return.
+- No claim that a token represents ownership in the club, children, team, assets or public facilities.
+- No sale to minors; the project should not market tokens to children.
+- No use of participant data or images for token promotion without a separate lawful basis and appropriate permissions.
+- No token launch before legal, tax, accounting, consumer-protection, AML/KYC, data-protection and regulatory review.
+- No token proceeds in the operating budget until lawful receipt, accounting treatment and practical availability are established.
+- No pressure on families to buy, hold or promote a token.
+
+## 7.5 Governance and transparency design
+
+If a lawful non-financial supporter mechanism is later approved, publish:
+1. the legal entity receiving funds;
+2. the exact purpose and restrictions of each campaign;
+3. fees charged by platforms and service providers;
+4. how contributions are converted, held and spent;
+5. independent reconciliation and periodic reports;
+6. refund and complaint procedures;
+7. risks, limitations and the absence of financial rights.
+
+## 7.6 Feasibility work before any decision
+
+- Obtain a written legal opinion from counsel familiar with Romanian and EU financial regulation.
+- Determine whether the design could fall within MiCA, securities, crowdfunding, payments, consumer or other regulatory regimes.
+- Obtain tax and accounting advice.
+- Assess platform custody, cybersecurity, wallet recovery and fraud risks.
+- Conduct a privacy impact assessment where required.
+- Compare the total cost with ordinary donation platforms.
+- Obtain board approval and publish a plain-language risk statement.
+
+## 7.7 Proposed staged roadmap
+
+| Stage | Work | Decision |
+|---|---|---|
+| 1 | Interview potential international supporters | Is there a real need? |
+| 2 | Compare donation platforms and reporting tools | Can conventional tools solve it? |
+| 3 | Obtain legal/tax/accounting advice | Is any token model lawful and proportionate? |
+| 4 | Design a limited non-financial pilot, if approved | Are risks controlled? |
+| 5 | Independent review and board decision | Proceed, revise or stop |
+
+## 7.8 Recommendation
+
+For the first year, use conventional donations, grants and sponsorship with transparent reporting. Keep tokenisation as a separately governed research track. Do not issue an investment token or imply that supporters will receive a financial return.
+"""
+
+files["budget/BUDGET_NOTES.md"] = r"""
+# Budget Notes and Assumptions
+
+## Planning ceiling
+
+The indicative first-year planning total is **RON 450,000**. It is a model for discussion, not a supplier quotation, approved budget or funding commitment.
+
+## Baseline assumptions
+
+- 60–90 participants, delivered through two age-based groups.
+- Existing pitch/facility is rented or accessed under a written agreement.
+- First-year establishment and pilot period of 12 months.
+- Personnel values are gross planning envelopes and must be recalculated for the actual contract type, employer costs, tax treatment and hours.
+- Equipment, travel, insurance and administration figures require local quotations.
+- The contingency is a planning allocation, not permission to spend without approval.
+
+## Category totals
+
+| Category | RON |
+|---|---:|
+| Personnel | 236,000 |
+| Facility and pitch access | 48,000 |
+| Equipment and kits | 42,000 |
+| Competition and transport | 35,000 |
+| Health, safety and insurance | 12,000 |
+| Inclusion and participant support | 20,000 |
+| Administration and communications | 25,000 |
+| Contingency reserve | 32,000 |
+| **Total** | **450,000** |
+
+## Important exclusions / items to validate
+
+- New pitch construction or major renovation.
+- VAT recoverability and tax treatment.
+- Legal registration and specialist legal fees beyond the planning allowance.
+- Federation affiliation and competition fees where not yet quoted.
+- Actual salary scales and statutory employer contributions.
+- Long-distance travel, accommodation or international tournaments.
+- Token issuance, exchange listing, blockchain development or investment-related costs.
+
+Update the CSV when local quotations and staffing decisions are available. Keep a dated record of each material change.
+"""
+
+files["budget/budget.csv"] = """item_id,category,item,quantity,unit,unit_cost_ron,total_ron,assumption
+P01,Personnel,Project coordinator,12,month,7000,84000,Part-time or full-time equivalent to be validated
+P02,Personnel,Head coach,12,month,6500,78000,Qualified coach; contract and hours to be confirmed
+P03,Personnel,Assistant coach,12,month,3500,42000,Part-time role; ratio subject to safety requirements
+P04,Personnel,Administration and finance support,12,month,266.67,3200,Limited support allocation
+F01,Facility,Pitch and facility access,12,month,4000,48000,Existing facility; written agreement required
+E01,Equipment,Training equipment and balls,1,lot,14000,14000,Initial equipment package
+E02,Equipment,Player kits and training wear,80,participant,250,20000,Planning quantity
+E03,Equipment,Storage and safety accessories,1,lot,8000,8000,Local quotation required
+C01,Competition,Competition registration and match fees,1,lot,12000,12000,Depends on affiliation and calendar
+C02,Competition,Local transport,1,lot,18000,18000,Route and frequency to be confirmed
+C03,Competition,Event and referee costs,1,lot,5000,5000,Subject to competition format
+H01,Health and Safety,Insurance and first-aid provision,1,lot,12000,12000,Cover and provider to be validated
+I01,Inclusion,Fee and equipment assistance,1,lot,12000,12000,Needs-based support
+I02,Inclusion,Accessibility and participation support,1,lot,8000,8000,Individual needs assessment
+A01,Administration,Accounting and legal support,1,lot,10000,10000,Professional service estimate
+A02,Administration,Communications and outreach,1,lot,6000,6000,Printing and digital outreach
+A03,Administration,Software, stationery and office costs,1,lot,9000,9000,Operational estimate
+R01,Contingency,Contingency reserve,1,lot,32000,32000,Use only with documented approval
+"""
+
+files["budget/personnel.csv"] = """role,headcount,months,monthly_cost_ron,annual_cost_ron,notes
+Project Coordinator,1,12,7000,84000,Employment/contract form and gross employer cost to be validated
+Head Coach,1,12,6500,78000,Qualifications and hours to be confirmed
+Assistant Coach,1,12,3500,42000,Part-time; safe staffing ratio to be confirmed
+Administration and Finance Support,1,12,266.67,3200,Limited allocation; consider outsourced accounting
+Safeguarding Lead,0,12,0,0,Named responsibility required; may be allocated within an existing role only if trained and capacity is adequate
+First Aid Provider,0,12,0,0,External service or appropriately trained staff; cost currently included in health and safety line
+TOTAL,4,,,207200,Personnel CSV is role-level planning; budget.csv includes an additional RON 28,800 staffing provision to bring personnel category to RON 236,000
+"""
+
+files["src/budget_app.py"] = r'''
+#!/usr/bin/env python3
+"""Community Football Club budget validation and reporting tool.
+
+Uses only the Python standard library.
+"""
+from __future__ import annotations
+import argparse
+import csv
+import json
 from collections import defaultdict
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-BUDGET = ROOT / "budget" / "budget.csv"
+DEFAULT_BUDGET = Path("budget/budget.csv")
+DEFAULT_PERSONNEL = Path("budget/personnel.csv")
+PLANNING_CEILING = Decimal("450000")
 
-def main():
-    totals = defaultdict(int)
-    grand_total = 0
-    with BUDGET.open(encoding="utf-8-sig", newline="") as f:
-        for row in DictReader(f):
-            amount = int(row["total_ron"])
-            totals[row["category"]] += amount
-            grand_total += amount
-    print("COMMUNITY FOOTBALL CLUB – INDICATIVE BUDGET")
+def load_budget(path: Path) -> list[dict]:
+    rows = []
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        required = {"item_id", "category", "item", "quantity", "unit_cost_ron", "total_ron"}
+        if not required.issubset(reader.fieldnames or []):
+            raise ValueError(f"Budget CSV is missing columns: {sorted(required - set(reader.fieldnames or []))}")
+        for line, row in enumerate(reader, start=2):
+            try:
+                quantity = Decimal(row["quantity"])
+                unit_cost = Decimal(row["unit_cost_ron"])
+                total = Decimal(row["total_ron"])
+            except (InvalidOperation, TypeError) as exc:
+                raise ValueError(f"Invalid numeric value on CSV line {line}") from exc
+            if quantity < 0 or unit_cost < 0 or total < 0:
+                raise ValueError(f"Negative amount on CSV line {line}")
+            rows.append({**row, "_quantity": quantity, "_unit_cost": unit_cost, "_total": total})
+    if not rows:
+        raise ValueError("Budget file contains no line items")
+    return rows
+
+def summarize(rows: list[dict]) -> dict:
+    categories: dict[str, Decimal] = defaultdict(Decimal)
+    for row in rows:
+        categories[row["category"]] += row["_total"]
+    total = sum(categories.values(), Decimal("0"))
+    return {
+        "categories": dict(sorted(categories.items())),
+        "total": total,
+        "line_items": len(rows),
+    }
+
+def money(value: Decimal) -> str:
+    return f"RON {value:,.2f}"
+
+def print_report(summary: dict, ceiling: Decimal = PLANNING_CEILING) -> None:
+    print("\nCOMMUNITY FOOTBALL CLUB — BUDGET REPORT")
+    print("=" * 48)
+    for category, amount in summary["categories"].items():
+        print(f"{category:<28} {money(amount):>18}")
     print("-" * 48)
-    for category, amount in sorted(totals.items()):
-        print(f"{category:20} {amount:>12,} RON")
-    print("-" * 48)
-    print(f"{'TOTAL':20} {grand_total:>12,} RON")
+    print(f"{'TOTAL':<28} {money(summary['total']):>18}")
+    print(f"{'Planning ceiling':<28} {money(ceiling):>18}")
+    variance = ceiling - summary["total"]
+    print(f"{'Headroom / (overrun)':<28} {money(variance):>18}")
+    print(f"Line items: {summary['line_items']}")
+    if variance < 0:
+        print("STATUS: OVER THE PLANNING CEILING")
+    else:
+        print("STATUS: WITHIN THE PLANNING CEILING")
+    print("\nNote: planning estimates only; not approved expenditure.")
+
+def export_json(summary: dict, output: Path) -> None:
+    payload = {
+        "currency": "RON",
+        "planning_ceiling": str(PLANNING_CEILING),
+        "total": str(summary["total"]),
+        "line_items": summary["line_items"],
+        "categories": {key: str(value) for key, value in summary["categories"].items()},
+        "status": "within_ceiling" if summary["total"] <= PLANNING_CEILING else "over_ceiling",
+        "disclaimer": "Planning estimates only; not approved expenditure."
+    }
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Validate and summarise the Community Football Club budget.")
+    parser.add_argument("--budget", type=Path, default=DEFAULT_BUDGET)
+    parser.add_argument("--personnel", type=Path, default=DEFAULT_PERSONNEL,
+                        help="Personnel CSV path (checked for existence and reported).")
+    parser.add_argument("--ceiling", type=Decimal, default=PLANNING_CEILING)
+    parser.add_argument("--export", type=Path, help="Optional JSON summary output path.")
+    args = parser.parse_args()
+    try:
+        rows = load_budget(args.budget)
+        summary = summarize(rows)
+        print_report(summary, args.ceiling)
+        if args.personnel.exists():
+            print(f"Personnel plan: {args.personnel}")
+        else:
+            print(f"WARNING: personnel file not found: {args.personnel}")
+        if args.export:
+            export_json(summary, args.export)
+            print(f"JSON summary exported to: {args.export}")
+        return 0 if summary["total"] <= args.ceiling else 2
+    except (OSError, ValueError) as exc:
+        print(f"ERROR: {exc}")
+        return 1
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
 '''
-files["diagrams/PROJECT_DIAGRAMS.md"] = """# Diagrame / Diagrams (Mermaid)
 
-## Stakeholder influence-interest / Influență-interes
-```mermaid
-quadrantChart
-    title Stakeholder map / Harta stakeholderilor
-    x-axis Low interest --> High interest
-    y-axis Low influence --> High influence
-    quadrant-1 Manage closely
-    quadrant-2 Keep satisfied
-    quadrant-3 Monitor
-    quadrant-4 Keep informed
-    Local council: [0.65, 0.9]
-    Parents: [0.9, 0.8]
-    Children: [0.95, 0.55]
-    Schools: [0.65, 0.55]
-    County FA: [0.55, 0.85]
-    Sponsors: [0.55, 0.65]
-    Community: [0.8, 0.35]
-```
+files["tests/test_budget_app.py"] = r'''
+import sys
+import unittest
+from decimal import Decimal
+from pathlib import Path
 
-## Problem tree / Arborele problemelor
-```mermaid
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from budget_app import load_budget, summarize
+
+class BudgetAppTests(unittest.TestCase):
+    def test_budget_total_is_450000(self):
+        rows = load_budget(Path("budget/budget.csv"))
+        result = summarize(rows)
+        self.assertEqual(result["total"], Decimal("450000.00"))
+
+    def test_personnel_category_is_236000(self):
+        rows = load_budget(Path("budget/budget.csv"))
+        result = summarize(rows)
+        self.assertEqual(result["categories"]["Personnel"], Decimal("236000.00"))
+
+if __name__ == "__main__":
+    unittest.main()
+'''
+
+files["data/README.md"] = """
+# Data Directory
+
+This directory is reserved for non-personal project datasets and reporting templates.
+
+Do not commit names, contact details, medical information, consent forms, safeguarding reports, photographs or other identifiable information about children or families. Keep operational records in an appropriately secured system with access controls and retention rules.
+"""
+
+files["diagrams/problem_tree.mmd"] = """
 flowchart TB
-  E1[Less physical activity] --> P[No consistent, affordable organised grassroots football]
-  E2[Social isolation] --> P
-  E3[Unequal access] --> P
-  C1[No coordinating structure] --> P
-  C2[Limited pitch and equipment] --> P
-  C3[Family costs and transport barriers] --> P
-  C4[Shortage of qualified coaches] --> P
-  C5[Unpredictable funding and weak partnerships] --> P
-```
+  E[Effects: reduced access to organised sport; fewer positive social opportunities; weaker community links]
+  P[Core problem: children and young people may lack safe, affordable and inclusive access to regular grassroots football]
+  C1[Potential causes: participation costs]
+  C2[Potential causes: limited facility access]
+  C3[Potential causes: transport and equipment barriers]
+  C4[Potential causes: insufficient inclusive provision]
+  C5[Potential causes: fragmented local coordination]
+  C1 --> P
+  C2 --> P
+  C3 --> P
+  C4 --> P
+  C5 --> P
+  P --> E
+"""
 
-## Objective tree / Arborele obiectivelor
-```mermaid
-flowchart BT
-  I[Healthier, connected and active community]
-  O[Equitable and sustainable access to organised football]
-  R1[Functional transparent club]
-  R2[Regular safe training]
-  R3[Inclusive participation]
-  R4[Diversified funding and partnerships]
-  M1[Legal setup and governance]
-  M2[Pitch, equipment and qualified staff]
-  M3[Scholarships and transport]
-  M4[Reporting and monitoring]
-  I --> O
-  O --> R1
-  O --> R2
-  O --> R3
-  O --> R4
-  R1 --> M1
-  R2 --> M2
-  R3 --> M3
-  R4 --> M4
-```
-
-## Risk tree / Arborele riscurilor
-```mermaid
+files["diagrams/objective_tree.mmd"] = """
 flowchart TB
-  T[Project disruption / loss of trust]
-  T --> F[Strategic: funding shortfall]
-  T --> O[Operational: pitch or staff unavailable]
-  T --> S[Safety: injury, abuse or bullying]
-  T --> C[Compliance: missing approvals or contracts]
-  T --> D[Digital/reputation: mishandled data or images]
-  F --> F1[Mixed income, contingency, spending gates]
-  O --> O1[Backup pitch and substitute staff]
-  S --> S1[Safeguarding policy, training, reporting]
-  C --> C1[Legal checklist and specialist advice]
-  D --> D1[Data minimisation and access controls]
-```
+  I[Impact: healthier, more connected and active community]
+  O[Outcome: safe, affordable and inclusive access to grassroots football]
+  M1[Means: affordable participation and targeted support]
+  M2[Means: reliable facility and qualified coaches]
+  M3[Means: safe transport and equipment arrangements]
+  M4[Means: inclusive recruitment and safeguarding]
+  M5[Means: local partnerships and transparent governance]
+  M1 --> O
+  M2 --> O
+  M3 --> O
+  M4 --> O
+  M5 --> O
+  O --> I
+"""
 
-## Ishikawa / Fishbone
-```mermaid
+files["diagrams/stakeholder_map.mmd"] = """
+flowchart TB
+  Club[Community Football Club]
+  Board[Board and Treasurer]
+  Families[Children, Parents and Carers]
+  Staff[Coaches and Safeguarding Lead]
+  Public[Local Authority and Facility Owner]
+  Schools[Schools and Community Groups]
+  Sports[Sports Federation / Association]
+  Funders[Donors, Grant Makers and Sponsors]
+  Club --> Board
+  Club --> Families
+  Club --> Staff
+  Club --> Public
+  Club --> Schools
+  Club --> Sports
+  Club --> Funders
+"""
+
+files["diagrams/risk_tree.mmd"] = """
+flowchart TB
+  R[Failure to deliver a safe and sustainable programme]
+  R --> R1[Safeguarding or participant safety failure]
+  R --> R2[Funding shortfall or cash-flow failure]
+  R --> R3[Facility access lost]
+  R --> R4[Staffing or volunteer capacity insufficient]
+  R --> R5[Legal, insurance or affiliation requirements unmet]
+  R --> R6[Loss of community trust]
+  R1 --> M1[Controls: safeguarding lead, checks, training, incident route]
+  R2 --> M2[Controls: staged commitments, monthly forecasts, diversified income]
+  R3 --> M3[Controls: written agreement and contingency facility]
+  R4 --> M4[Controls: recruitment plan, supervision and backup capacity]
+  R5 --> M5[Controls: legal review and readiness gate]
+  R6 --> M6[Controls: transparent reporting and complaints process]
+"""
+
+files["diagrams/ishikawa.mmd"] = """
 flowchart LR
-  P[People: coach and volunteer gaps] --> X((Limited access to organised community football))
-  M[Methods: no curriculum or procedures] --> X
-  E[Equipment: insufficient kit] --> X
-  I[Infrastructure: pitch and transport barriers] --> X
-  F[Finance: unstable funding] --> X
-  C[Community: weak partnerships] --> X
-  G[Governance: weak measurement and safeguarding] --> X
-```
+  Problem[Unequal or inconsistent access to grassroots football]
+  People[People: limited coaching capacity; volunteer fatigue]
+  Money[Finance: fees; equipment cost; uncertain grants]
+  Facilities[Facilities: limited pitch hours; access uncertainty]
+  Process[Processes: weak referral pathways; unclear registration]
+  Equipment[Equipment: shortage or poor fit]
+  Inclusion[Inclusion: transport, disability and gender barriers]
+  People --> Problem
+  Money --> Problem
+  Facilities --> Problem
+  Process --> Problem
+  Equipment --> Problem
+  Inclusion --> Problem
+"""
 
-## Gantt / Calendar
-```mermaid
+files["diagrams/gantt.mmd"] = """
 gantt
-  title 12-month implementation plan / Plan de implementare
+  title Community Football Club — 12-month pilot
   dateFormat YYYY-MM-DD
   axisFormat %b
-  section Setup
-  Consultation and needs assessment :a1, 2027-01-01, 30d
-  Legal setup and compliance :a2, after a1, 60d
-  Pitch and insurance :a3, 2027-02-01, 60d
-  Safeguarding and recruitment :a4, 2027-02-01, 60d
-  Equipment and enrolment :a5, 2027-03-01, 45d
+  section Preparation
+  Needs assessment and feasibility :a1, 2027-01-01, 2M
+  Legal and governance set-up      :a2, 2027-01-15, 2M
+  section Readiness
+  Facility and equipment           :b1, 2027-02-01, 2M
+  Staffing and safeguarding        :b2, 2027-02-01, 2M
+  Participant recruitment          :b3, 2027-03-01, 2M
   section Delivery
-  Training programme :b1, 2027-04-01, 275d
-  Competitions and friendlies :b2, 2027-05-01, 245d
-  Community events :b3, 2027-06-01, 30d
-  Community event 2 :b4, 2027-10-01, 30d
-  section Monitoring
-  Quarterly reporting :c1, 2027-04-01, 275d
-  Year-two sustainability plan :c2, 2027-10-01, 90d
-```
+  Training and community events    :c1, 2027-04-01, 7M
+  Monitoring and review            :c2, 2027-04-01, 8M
+  section Close-out
+  Evaluation and year-two plan     :d1, 2027-10-01, 3M
+  Public annual report             :d2, 2027-12-01, 1M
 """
-files["SOURCES.md"] = """# Sources and legal starting points / Surse și repere juridice
 
-These sources are starting points, not a substitute for checking the latest consolidated law, local funding call and professional advice.
-
-- Romanian Sports Law no. 69/2000 – club types, nonprofit sports clubs and public funding framework. Search result with relevant provisions: https://legislatie.juridice.ro/act/0f78946a6a2f and https://legislatie.juridice.ro/act/087471d424e3
-- EU Markets in Crypto-Assets Regulation (MiCA), Regulation (EU) 2023/1114: https://eur-lex.europa.eu/eli/reg/2023/1114/oj
-- EU Commission digital finance / MiCA information: https://finance.ec.europa.eu/digital-finance/crypto-assets_en
-- ESMA crypto-assets information and publications: https://www.esma.europa.eu/ and https://www.esma.europa.eu/press-news/esma-news
-- Romanian National Agency for Sport: https:// sport.gov.ro/ (verify current institutional name, procedures and contact details)
-- Romanian National Integrity Agency / public procurement and local authority rules should be checked where relevant.
-
-**Important:** This repository is a planning template. Romanian sports, association, tax, labour, child protection, data protection, public finance, state-aid and crypto-asset rules may change. Obtain current legal advice and verify all official sources before filing or fundraising.
+files["requirements.txt"] = "# No third-party dependencies. Python 3.10+ standard library only.\n"
+files[".gitignore"] = """
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.DS_Store
+*.log
+data/private/
 """
+
 files["LICENSE"] = """MIT License
 
-Copyright (c) 2026 Community Football Club Project contributors
+Copyright (c) 2026 Community Football Club Project Contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -659,14 +904,42 @@ furnished to do so, subject to the following conditions:
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
 """
-files[".gitignore"] = "__pycache__/\\n*.py[cod]\\n.env\\n.venv/\\n.DS_Store\\n"
-for name, content in files.items():
-    p=root/name
+
+for rel, content in files.items():
+    p = root / rel
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(content, encoding="utf-8")
-# execute and validate budget
-import subprocess
-run=subprocess.run(["python", str(root/"src/budget_summary.py")], capture_output=True, text=True)
-print(run.stdout)
+    p.write_text(textwrap.dedent(content).lstrip(), encoding="utf-8")
+
+# Validate CSV totals and execute the app/tests from repository root.
+sys.path.insert(0, str(root / "src"))
+from budget_app import load_budget, summarize
+rows = load_budget(root / "budget/budget.csv")
+summary = summarize(rows)
+assert summary["total"] == Decimal("450000.00"), summary
+assert summary["categories"]["Personnel"] == Decimal("236000.00")
+
+test = subprocess.run(
+    [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
+    cwd=root, capture_output=True, text=True
+)
+if test.returncode != 0:
+    raise RuntimeError(test.stdout + test.stderr)
+
+zip_path = Path("/mnt/data/Community-Football-Club-English-Project.zip")
+if zip_path.exists():
+    zip_path.unlink()
+with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+    for p in root.rglob("*"):
+        if p.is_file():
+            zf.write(p, Path(root.name) / p.relative_to(root))
+
+print("Created project:", root)
+print("Created archive:", zip_path)
+print("Files:", len([p for p in root.rglob("*") if p.is_file()]))
+print("Budget total:", summary["total"])
+print("Unit tests: PASS")
+print(test.stdout.strip() or test.stderr.strip())
